@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Password Strength Analyzer &amp; Cryptography Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Password Strength Analyzer</h1>
+          <p class="subtitle">Security evaluator, CSPRNG generator, reuse-prevention vault &amp; cryptography lab</p>
+        </div>
+      </div>
+      <div class="status-pill" id="server-status" title="Local backend health">
+        <span class="dot"></span>
+        <span>Local &amp; Private</span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs" role="tablist" aria-label="Main sections">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="analyzer">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        Analyzer
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="generator">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        Generator
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="vault">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        History Vault <span class="tab-count" id="vault-count">0</span>
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="crypto">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Crypto Lab
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+      <!-- Persistent Toast Notification -->
+      <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+      <!-- TAB 1: ANALYZER -->
+      <section id="tab-analyzer" class="tab-panel active">
+        <div class="card hero-card">
+          <div class="input-header">
+            <label for="password-input">Enter a password to evaluate</label>
+            <div class="user-inline">
+              <label for="username-input">User / Context:</label>
+              <input id="username-input" type="text" placeholder="demo_user" value="demo_user" maxlength="64" autocomplete="off" />
+            </div>
+          </div>
+
+          <div class="password-box">
+            <input
+              id="password-input"
+              type="password"
+              placeholder="Try typing e.g. Password123 or a strong passphrase..."
+              autocomplete="new-password"
+              spellcheck="false"
+            />
+            <div class="input-actions">
+              <button type="button" class="icon-btn" id="toggle-visibility" title="Show or hide password" aria-label="Toggle password visibility">
+                <svg id="eye-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="copy-input" title="Copy password" aria-label="Copy password">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="clear-input" title="Clear password" aria-label="Clear password">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Strength Meter -->
+          <div class="meter-row">
+            <div class="meter-track" aria-hidden="true">
+              <div class="meter-fill" id="meter-fill" style="width: 0%;"></div>
+            </div>
+            <div class="score-badge empty" id="score-badge">
+              <span id="rating-text">Empty</span>
+              <strong id="score-value">0 / 100</strong>
+            </div>
+          </div>
+
+          <!-- Quick Action Bar & Samples -->
+          <div class="action-bar">
+            <div class="quick-samples">
+              <span class="muted">Quick tests:</span>
+              <button type="button" class="chip" data-sample="password123">password123</button>
+              <button type="button" class="chip" data-sample="Qwerty2025!">Qwerty2025!</button>
+              <button type="button" class="chip" data-sample="Canyon-Velvet47-Orbit!">Passphrase</button>
+              <button type="button" class="chip" data-sample="xR9#kL2$vP7!qW4@mN">Random 18</button>
+            </div>
+            <div class="cta-group">
+              <button type="button" class="btn btn-primary" id="save-to-vault" disabled>
+                Save to History (Check Reuse)
+              </button>
+            </div>
+          </div>
+
+          <!-- Vault Alert Banner -->
+          <div class="alert-banner hidden" id="reuse-banner"></div>
+        </div>
+
+        <!-- Metrics Strip -->
+        <div class="metrics-grid">
+          <div class="card metric-card">
+            <span class="metric-label">Effective Entropy</span>
+            <div class="metric-val" id="metric-entropy">0.0 <small>bits</small></div>
+            <span class="metric-sub" id="metric-pool-sub">Pool: 0 bits (alphabet 0)</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Shannon Entropy</span>
+            <div class="metric-val" id="metric-shannon">0.0 <small>bits</small></div>
+            <span class="metric-sub" id="metric-shannon-sub">0.00 bits / char</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Length</span>
+            <div class="metric-val" id="metric-length">0 <small>chars</small></div>
+            <span class="metric-sub" id="metric-length-sub">Recommended: 12–16+</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Character Uniqueness</span>
+            <div class="metric-val" id="metric-unique">0%</div>
+            <span class="metric-sub" id="metric-unique-sub">0 unique of 0 chars</span>
+          </div>
+        </div>
+
+        <!-- Warnings -->
+        <div class="card warning-card hidden" id="warnings-card">
+          <h3>Detected Risks &amp; Weak Patterns</h3>
+          <ul id="warnings-list"></ul>
+        </div>
+
+        <!-- Two-column Analysis Grid -->
+        <div class="two-col">
+          <div class="card">
+            <h3>Security Checklist</h3>
+            <ul class="checklist" id="checklist">
+              <li class="checklist-empty muted">Type a password above to run all complexity and uniqueness checks.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>Character Composition</h3>
+            <div class="comp-bars" id="comp-bars">
+              <div class="comp-item"><span>Lowercase (a–z)</span><div class="mini-bar"><div id="bar-lower"></div></div><strong id="cnt-lower">0</strong></div>
+              <div class="comp-item"><span>Uppercase (A–Z)</span><div class="mini-bar"><div id="bar-upper"></div></div><strong id="cnt-upper">0</strong></div>
+              <div class="comp-item"><span>Digits (0–9)</span><div class="mini-bar"><div id="bar-digits"></div></div><strong id="cnt-digits">0</strong></div>
+              <div class="comp-item"><span>Symbols (!@#…)</span><div class="mini-bar"><div id="bar-symbols"></div></div><strong id="cnt-symbols">0</strong></div>
+              <div class="comp-item"><span>Unicode / Extended</span><div class="mini-bar"><div id="bar-unicode"></div></div><strong id="cnt-unicode">0</strong></div>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Actionable Recommendations</h3>
+            <ul class="suggestions-list" id="suggestions-list">
+              <li>Start typing a password or use the Generator tab to create a strong one.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Crack Time Estimates -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Estimated Brute-Force Crack Time</h3>
+            <span class="muted small">Average search: 0.5 × 2<sup>H<sub>eff</sub></sup> ÷ guesses/sec</span>
+          </div>
+          <div class="crack-grid" id="crack-grid">
+            <p class="muted">Enter a password to see crack-time estimates across attacker models.</p>
+          </div>
+        </div>
+
+        <!-- Stronger Password Alternatives -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Suggested Stronger Alternatives</h3>
+            <button type="button" class="btn btn-secondary btn-sm" id="refresh-alternatives">Refresh Suggestions</button>
+          </div>
+          <div class="alt-grid" id="alternatives-grid">
+            <p class="muted">Strong CSPRNG-generated alternatives will appear here.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: GENERATOR -->
+      <section id="tab-generator" class="tab-panel">
+        <div class="card hero-card">
+          <div class="mode-switch" role="group" aria-label="Generator mode">
+            <button type="button" class="mode-btn active" data-mode="random">Random Password</button>
+            <button type="button" class="mode-btn" data-mode="passphrase">Memorable Passphrase</button>
+          </div>
+
+          <div class="gen-output-box">
+            <code id="gen-output" aria-live="polite">Click Generate</code>
+            <div class="gen-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="gen-btn">Generate</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="gen-copy">Copy</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="gen-analyze">Analyze</button>
+            </div>
+          </div>
+
+          <div class="gen-meta" id="gen-meta">
+            <span class="badge" id="gen-rating-badge">—</span>
+            <span class="muted" id="gen-entropy-text">Entropy: —</span>
+          </div>
+
+          <!-- Random Options -->
+          <div class="options-grid" id="opts-random">
+            <div class="opt-full">
+              <label for="opt-length">Length: <strong id="opt-length-val">16</strong> characters</label>
+              <input id="opt-length" type="range" min="8" max="48" value="16" />
+            </div>
+            <label class="toggle"><input type="checkbox" id="opt-lower" checked /> Lowercase (a–z)</label>
+            <label class="toggle"><input type="checkbox" id="opt-upper" checked /> Uppercase (A–Z)</label>
+            <label class="toggle"><input type="checkbox" id="opt-digits" checked /> Digits (0–9)</label>
+            <label class="toggle"><input type="checkbox" id="opt-symbols" checked /> Symbols (!@#$…)</label>
+            <label class="toggle"><input type="checkbox" id="opt-no-ambig" /> Exclude ambiguous (I, l, 1, O, 0)</label>
+          </div>
+
+          <!-- Passphrase Options -->
+          <div class="options-grid hidden" id="opts-passphrase">
+            <div class="opt-full">
+              <label for="opt-words">Word count: <strong id="opt-words-val">4</strong> words</label>
+              <input id="opt-words" type="range" min="3" max="8" value="4" />
+            </div>
+            <div class="opt-select">
+              <label for="opt-sep">Separator:</label>
+              <select id="opt-sep">
+                <option value="-">Hyphen ( - )</option>
+                <option value="_">Underscore ( _ )</option>
+                <option value=".">Dot ( . )</option>
+                <option value=" ">Space</option>
+              </select>
+            </div>
+            <label class="toggle"><input type="checkbox" id="opt-cap" checked /> Capitalize words</label>
+            <label class="toggle"><input type="checkbox" id="opt-pnum" checked /> Include 2-digit number</label>
+            <label class="toggle"><input type="checkbox" id="opt-psym" checked /> Trailing symbol</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PASSWORD HISTORY VAULT (SQLITE) -->
+      <section id="tab-vault" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Password Reuse Prevention Vault (SQLite)</h3>
+              <p class="muted small">
+                Stores <strong>only salted <code>scrypt</code> hashes</strong> — never plaintext passwords. Reuse checks iterate constant-time
+                <code>hmac.compare_digest</code> verification over the user's history.
+              </p>
+            </div>
+            <div class="cta-group">
+              <input id="vault-user-filter" type="text" class="compact-input" value="demo_user" placeholder="Username" />
+              <button type="button" class="btn btn-secondary btn-sm" id="vault-refresh">Refresh</button>
+              <button type="button" class="btn btn-danger btn-sm" id="vault-clear">Clear User History</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="vault-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>User</th>
+                  <th>Algorithm &amp; Cost</th>
+                  <th>Random Salt (128-bit)</th>
+                  <th>Hash Digest Preview</th>
+                  <th>Strength</th>
+                  <th>Entropy</th>
+                  <th>Saved (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="vault-tbody">
+                <tr><td colspan="8" class="muted center">No hashes stored yet. Analyze a password and click "Save to History".</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: CRYPTOGRAPHY LAB -->
+      <section id="tab-crypto" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Live Hashing Comparison: Why Salt &amp; Slow KDFs Matter</h3>
+              <p class="muted small">Shows how your currently analyzed password transforms across three hashing approaches.</p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="resalt-btn">Generate New Salt</button>
+          </div>
+
+          <div class="crypto-stack">
+            <div class="crypto-box bad">
+              <div class="crypto-box-head">
+                <strong>1. Unsalted SHA-256</strong>
+                <span class="tag tag-bad">Unsafe for Passwords</span>
+              </div>
+              <code class="hash-out" id="hash-unsalted">Enter a password in the Analyzer tab to preview...</code>
+              <p class="small muted">Same password always yields the exact same hash — vulnerable to rainbow tables and billions of GPU guesses per second.</p>
+            </div>
+
+            <div class="crypto-box warn">
+              <div class="crypto-box-head">
+                <strong>2. Salted SHA-256</strong>
+                <span class="tag tag-warn">Better, Still Too Fast</span>
+              </div>
+              <div class="salt-line small muted">Salt (128-bit hex): <code id="hash-salt">—</code></div>
+              <code class="hash-out" id="hash-salted">Enter a password in the Analyzer tab to preview...</code>
+              <p class="small muted">Adding a unique CSPRNG salt defeats rainbow tables (click "Generate New Salt" to see it completely change), yet SHA-256 is still fast to brute-force.</p>
+            </div>
+
+            <div class="crypto-box good">
+              <div class="crypto-box-head">
+                <strong>3. Salted <code>scrypt</code> KDF (Used by Vault)</strong>
+                <span class="tag tag-good">Recommended Standard</span>
+              </div>
+              <div class="salt-line small muted">Parameters: <code id="hash-scrypt-params">N=16384, r=8, p=1, dklen=32</code></div>
+              <code class="hash-out" id="hash-scrypt">Enter a password in the Analyzer tab to preview...</code>
+              <p class="small muted">Memory-hard Key Derivation Function (PHC format). Dramatically slows GPU/ASIC cracking while keeping legitimate logins fast, and verified with constant-time <code>hmac.compare_digest</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="concept-grid">
+          <div class="card concept-card">
+            <h4>Entropy (bits)</h4>
+            <p class="muted small">Measures unpredictability. Every extra bit doubles the search space: <code>2^H</code> guesses. A 16-char random password (~105 bits) is vastly stronger than an 8-char one (~52 bits).</p>
+          </div>
+          <div class="card concept-card">
+            <h4>Cryptographic Salt</h4>
+            <p class="muted small">A unique random value (16 bytes / 128 bits from <code>secrets.token_bytes</code>) mixed into every password before hashing so identical passwords produce completely different hashes.</p>
+          </div>
+          <div class="card concept-card">
+            <h4>CSPRNG (<code>secrets</code>)</h4>
+            <p class="muted small">Standard <code>random</code> is predictable and unsafe for security. Our generator uses Python's OS-backed <code>secrets</code> module for unpredictable passwords and salts.</p>
+          </div>
+          <div class="card concept-card">
+            <h4>Constant-Time Check</h4>
+            <p class="muted small">Comparing hashes with <code>==</code> stops at the first mismatched byte, leaking timing clues. Using <code>hmac.compare_digest()</code> prevents timing side-channel attacks.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Runs 100% locally with zero external dependencies · Passwords are never transmitted externally or stored in plaintext.</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
